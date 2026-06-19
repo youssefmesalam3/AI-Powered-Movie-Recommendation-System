@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#2c3e50"/>
+  <rect x="24" y="24" width="352" height="552" rx="16" fill="#34495e" stroke="#5d6d7e" stroke-width="2"/>
+  <g fill="#bdc3c7">
+    <rect x="94" y="150" width="212" height="160" rx="8" fill="#566573"/>
+    <circle cx="150" cy="200" r="22"/>
+    <path d="M106 286l50-46 40 34 34-28 64 40v24H106z"/>
+  </g>
+  <text x="200" y="380" text-anchor="middle" fill="#ecf0f1" font-family="Arial, sans-serif" font-size="28" font-weight="700">No Image</text>
+  <text x="200" y="420" text-anchor="middle" fill="#95a5a6" font-family="Arial, sans-serif" font-size="18">Poster unavailable</text>
+</svg>

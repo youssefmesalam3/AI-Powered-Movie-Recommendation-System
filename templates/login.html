@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Login — CineMatch{% endblock %}
+
+{% block content %}
+<div style="min-height:calc(100vh - var(--nav-h));display:flex;align-items:center;
+  justify-content:center;padding:2rem 1rem">
+
+  <div style="width:100%;max-width:440px">
+    <div style="text-align:center;margin-bottom:2rem">
+      <span class="label">Welcome back</span>
+      <h1 class="heading" style="margin-top:.4rem">Sign In</h1>
+      <p class="muted" style="margin-top:.4rem;font-size:.88rem">
+        Don't have an account? <a href="/register" style="color:var(--gold)">Register free</a>
+      </p>
+    </div>
+
+    <div class="panel" style="padding:2rem">
+      <div id="loginError" style="display:none;background:rgba(224,85,85,.12);border:1px solid
+        rgba(224,85,85,.35);border-radius:var(--r-sm);padding:.75rem 1rem;margin-bottom:1.25rem;
+        color:#e88;font-size:.85rem"></div>
+
+      <div style="display:flex;flex-direction:column;gap:1.1rem">
+        <div>
+          <label style="font-size:.78rem;font-weight:600;letter-spacing:.06em;
+            text-transform:uppercase;color:var(--text2);display:block;margin-bottom:.45rem">
+            Username or Email
+          </label>
+          <input class="search-input" id="loginField" type="text"
+                 placeholder="e.g. john_doe or john@email.com"
+                 style="width:100%;padding-left:1rem" autocomplete="username"/>
+        </div>
+
+        <div>
+          <label style="font-size:.78rem;font-weight:600;letter-spacing:.06em;
+            text-transform:uppercase;color:var(--text2);display:block;margin-bottom:.45rem">
+            Password
+          </label>
+          <div style="position:relative">
+            <input class="search-input" id="loginPass" type="password"
+                   placeholder="Your password"
+                   style="width:100%;padding-left:1rem;padding-right:2.8rem" autocomplete="current-password"/>
+            <button id="togglePass" style="position:absolute;right:.9rem;top:50%;transform:translateY(-50%);
+              background:none;border:none;color:var(--text2);cursor:pointer;padding:0">
+              <i class="fa-regular fa-eye" id="passEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="loginBtn"
+                style="width:100%;justify-content:center;padding:.85rem;font-size:.95rem;margin-top:.25rem">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+      </div>
+    </div>
+
+    <p class="muted" style="text-align:center;margin-top:1.25rem;font-size:.82rem">
+      <a href="/" style="color:var(--text2)">← Back to home</a>
+    </p>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const loginField = document.getElementById("loginField");
+  const loginPass  = document.getElementById("loginPass");
+  const loginBtn   = document.getElementById("loginBtn");
+  const errBox     = document.getElementById("loginError");
+  const togglePass = document.getElementById("togglePass");
+  const passIcon   = document.getElementById("passEyeIcon");
+
+  /* Toggle password visibility */
+  togglePass.addEventListener("click", () => {
+    const isPass = loginPass.type === "password";
+    loginPass.type = isPass ? "text" : "password";
+    passIcon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+  });
+
+  function showError(msg) {
+    errBox.textContent = msg;
+    errBox.style.display = "block";
+  }
+
+  async function doLogin() {
+    const login    = loginField.value.trim();
+    const password = loginPass.value;
+
+    if (!login || !password) { showError("Please fill in all fields."); return; }
+
+    loginBtn.disabled = true;
+    loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in…';
+    errBox.style.display = "none";
+
+    try {
+      const d = await API.post("/api/auth/login", { login, password });
+      if (d.success) {
+        window.location.href = d.is_admin ? "/admin" : "/profile";
+      }
+    } catch(e) {
+      showError(e.message || "Login failed.");
+      loginBtn.disabled = false;
+      loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+    }
+  }
+
+  loginBtn.addEventListener("click", doLogin);
+  [loginField, loginPass].forEach(el =>
+    el.addEventListener("keydown", e => { if(e.key === "Enter") doLogin(); })
+  );
+})();
+</script>
+{% endblock %}

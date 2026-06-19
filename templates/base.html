@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}Smart Movie Recommendation System{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- ══ NAV ══════════════════════════════════════════════════════════ -->
+<nav class="nav" id="nav">
+
+  <a class="nav__logo" href="/">
+    <span class="nav__logo-mark">◈</span> Smart<span style="color:var(--gold)">Movie</span>
+  </a>
+
+  <!-- Desktop links -->
+  <ul class="nav__links">
+    <li><a class="nav__link {% if request.path=='/' %}active{% endif %}" href="/">Home</a></li>
+    <li><a class="nav__link {% if request.path=='/browse' %}active{% endif %}" href="/browse">Browse</a></li>
+    <li><a class="nav__link {% if request.path=='/discover' %}active{% endif %}" href="/discover">Discover</a></li>
+    {% if session_logged_in %}
+    <li><a class="nav__link {% if request.path=='/watchlist' %}active{% endif %}" href="/watchlist">
+      <i class="fa-regular fa-bookmark" style="font-size:13px"></i> Watchlist
+    </a></li>
+    {% endif %}
+  </ul>
+
+  <!-- Auth area — purely server-side, no JS flicker -->
+  <div class="nav__user">
+    {% if session_logged_in %}
+      <span class="nav__greeting">
+        <i class="fa-solid fa-circle-user" style="color:var(--gold);font-size:14px"></i>
+        {{ session_username }}
+      </span>
+      <a href="/profile"
+         class="btn btn-outline btn-sm {% if request.path=='/profile' %}btn-outline--active{% endif %}">
+        <i class="fa-solid fa-user" style="font-size:12px"></i> Profile
+      </a>
+      {% if session_is_admin %}
+      <a href="/admin" class="btn btn-sm nav__admin-btn">
+        <i class="fa-solid fa-shield-halved" style="font-size:12px"></i> Admin
+      </a>
+      {% endif %}
+      <button class="btn btn-ghost btn-sm" id="logoutNavBtn" style="color:var(--text2)">
+        <i class="fa-solid fa-right-from-bracket" style="font-size:12px"></i> Logout
+      </button>
+    {% else %}
+      <a href="/login" class="btn btn-outline btn-sm">
+        <i class="fa-solid fa-right-to-bracket" style="font-size:12px"></i> Login
+      </a>
+      <a href="/register" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-user-plus" style="font-size:12px"></i> Register
+      </a>
+    {% endif %}
+  </div>
+
+  <button class="nav__burger" id="burger" aria-label="Toggle menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<!-- ══ MOBILE NAV ════════════════════════════════════════════════════ -->
+<div class="nav__mobile" id="mobileNav">
+  <a class="nav__mobile-link" href="/">Home</a>
+  <a class="nav__mobile-link" href="/browse">Browse</a>
+  <a class="nav__mobile-link" href="/discover">Discover</a>
+  {% if session_logged_in %}
+  <a class="nav__mobile-link" href="/watchlist">Watchlist</a>
+  <a class="nav__mobile-link" href="/profile">Profile — {{ session_username }}</a>
+  {% if session_is_admin %}
+  <a class="nav__mobile-link" href="/admin" style="color:var(--gold)">Admin Panel</a>
+  {% endif %}
+  <a class="nav__mobile-link" href="#" id="logoutMobileBtn"
+     style="color:var(--red)">Logout</a>
+  {% else %}
+  <a class="nav__mobile-link" href="/login">Login</a>
+  <a class="nav__mobile-link" href="/register" style="color:var(--gold)">Register</a>
+  {% endif %}
+</div>
+
+<!-- ══ PAGE CONTENT ══════════════════════════════════════════════════ -->
+<main>{% block content %}{% endblock %}</main>
+
+<!-- ══ FOOTER ════════════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="footer__inner">
+    <span class="footer__logo">◈ Smart Movie Recommendation System</span>
+    <span class="footer__copy">Flask · TMDB · scikit-learn · Content &amp; Collaborative ML</span>
+  </div>
+</footer>
+
+<div id="toastWrap"></div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+(function(){
+  /* ── Mobile nav toggle ─────────────────────────────────────── */
+  const burger    = document.getElementById("burger");
+  const mobileNav = document.getElementById("mobileNav");
+  if(burger && mobileNav){
+    burger.addEventListener("click", () => mobileNav.classList.toggle("open"));
+    document.addEventListener("click", e => {
+      if(!burger.contains(e.target) && !mobileNav.contains(e.target))
+        mobileNav.classList.remove("open");
+    });
+  }
+
+  /* ── Logout ────────────────────────────────────────────────── */
+  async function doLogout(e){
+    if(e) e.preventDefault();
+    try{ await fetch("/api/auth/logout", {method:"POST"}); }catch(_){}
+    window.location.href = "/";
+  }
+  const lb1 = document.getElementById("logoutNavBtn");
+  const lb2 = document.getElementById("logoutMobileBtn");
+  if(lb1) lb1.addEventListener("click", doLogout);
+  if(lb2) lb2.addEventListener("click", doLogout);
+})();
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

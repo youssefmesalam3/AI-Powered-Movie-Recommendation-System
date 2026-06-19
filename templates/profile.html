@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}My Profile — CineMatch{% endblock %}
+
+{% block content %}
+<div style="max-width:1340px;margin:0 auto;padding:2.5rem clamp(1rem,4vw,2.5rem)">
+
+  <!-- ══ HEADER ══════════════════════════════════════════════════════ -->
+  <div style="display:flex;align-items:center;gap:1.5rem;margin-bottom:2.5rem;flex-wrap:wrap">
+    <div style="width:72px;height:72px;border-radius:50%;background:var(--gold-dim);
+      border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;
+      font-size:2rem;color:var(--gold);flex-shrink:0">
+      <i class="fa-solid fa-circle-user"></i>
+    </div>
+    <div>
+      <h1 class="heading" id="profileName">Loading…</h1>
+      <p class="muted" style="font-size:.85rem" id="profileMeta"></p>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:.65rem;flex-wrap:wrap">
+      <button class="btn btn-outline btn-sm" id="editProfileBtn">
+        <i class="fa-solid fa-pen"></i> Edit Profile
+      </button>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" style="color:var(--red)">
+        <i class="fa-solid fa-right-from-bracket"></i> Logout
+      </button>
+    </div>
+  </div>
+
+  <!-- Edit profile modal -->
+  <div id="editModal" style="display:none;position:fixed;inset:0;z-index:500;
+    background:rgba(0,0,0,.7);backdrop-filter:blur(6px);
+    align-items:center;justify-content:center;padding:1rem">
+    <div class="panel" style="width:100%;max-width:420px;padding:1.75rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+        <h3 style="font-family:var(--ff-display)">Edit Profile</h3>
+        <button id="closeModal" style="color:var(--text2);font-size:1.2rem"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="editError" style="display:none;color:#e88;font-size:.84rem;margin-bottom:.75rem"></div>
+      <div style="display:flex;flex-direction:column;gap:.9rem">
+        <input class="search-input" id="editUser" type="text" placeholder="Username"
+               style="width:100%;padding-left:1rem"/>
+        <input class="search-input" id="editEmail" type="email" placeholder="Email"
+               style="width:100%;padding-left:1rem"/>
+        <button class="btn btn-primary" id="saveProfileBtn"
+                style="width:100%;justify-content:center">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ STATS ═══════════════════════════════════════════════════════ -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin-bottom:2.5rem">
+    <div class="panel" style="text-align:center;padding:1.25rem">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statRatings">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Ratings</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1.25rem">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statWatchlist">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Watchlist</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1.25rem">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statHistory">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Viewed</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1.25rem">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statAvg">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Avg Rating</div>
+    </div>
+  </div>
+
+  <!-- ══ PERSONALISED PICKS ══════════════════════════════════════════ -->
+  <section style="margin-bottom:2.5rem">
+    <div class="section__hd">
+      <h2 class="heading"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--gold);font-size:1.1rem"></i> Picked For You</h2>
+      <p class="muted" style="font-size:.82rem;margin-top:.2rem">Based on your ratings and watch history</p>
+    </div>
+    <div id="pickedGrid" class="movie-grid" style="margin-top:1.25rem"></div>
+  </section>
+
+  <!-- ══ TABS ════════════════════════════════════════════════════════ -->
+  <div class="rec-tabs" id="profileTabs" style="margin-bottom:1.5rem">
+    <button class="rec-tab active" data-tab="ratings">
+      <i class="fa-solid fa-star"></i> My Ratings
+    </button>
+    <button class="rec-tab" data-tab="watchlist">
+      <i class="fa-regular fa-bookmark"></i> Watchlist
+    </button>
+    <button class="rec-tab" data-tab="history">
+      <i class="fa-solid fa-clock-rotate-left"></i> History
+    </button>
+  </div>
+
+  <div id="tabRatings"><div class="movie-grid" id="ratingsGrid"></div></div>
+  <div id="tabWatchlist" style="display:none"><div class="movie-grid" id="watchlistGrid"></div></div>
+  <div id="tabHistory"   style="display:none"><div class="movie-grid" id="historyGrid"></div></div>
+</div>
+
+<style>
+.rated-overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.85));
+  padding:.5rem;display:flex;justify-content:center;gap:2px}
+.rated-overlay i{font-size:.9rem}
+.movie-card{position:relative}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  /* ── Load user data ──────────────────────────────────────────────── */
+  let me;
+  try {
+    me = await API.get("/api/auth/me");
+    if (!me.logged_in) { window.location.href = "/login"; return; }
+  } catch(_) { window.location.href = "/login"; return; }
+
+  document.getElementById("profileName").textContent = me.username;
+  document.getElementById("profileMeta").textContent =
+    `Member since ${me.join_date ? me.join_date.slice(0,10) : "—"}` +
+    (me.is_admin ? "  ·  Admin" : "");
+
+  /* Pre-fill edit modal */
+  document.getElementById("editUser").value  = me.username;
+  document.getElementById("editEmail").value = me.email;
+
+  /* ── Edit profile modal ──────────────────────────────────────────── */
+  const editModal = document.getElementById("editModal");
+  document.getElementById("editProfileBtn").onclick = () => {
+    editModal.style.display = "flex";
+  };
+  document.getElementById("closeModal").onclick = () => {
+    editModal.style.display = "none";
+  };
+  editModal.addEventListener("click", e => {
+    if (e.target === editModal) editModal.style.display = "none";
+  });
+
+  document.getElementById("saveProfileBtn").addEventListener("click", async () => {
+    const username = document.getElementById("editUser").value.trim();
+    const email    = document.getElementById("editEmail").value.trim();
+    const errEl    = document.getElementById("editError");
+    try {
+      await API.post("/api/user/profile", { username, email });
+      document.getElementById("profileName").textContent = username;
+      editModal.style.display = "none";
+      Toast.success("Profile updated!");
+    } catch(e) {
+      errEl.textContent = e.message;
+      errEl.style.display = "block";
+    }
+  });
+
+  /* ── Logout ──────────────────────────────────────────────────────── */
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/";
+  });
+
+  /* ── Load all sections in parallel ──────────────────────────────── */
+  const [ratingsRes, watchlistRes, historyRes] = await Promise.allSettled([
+    API.get("/api/user/ratings"),
+    API.get("/api/user/watchlist"),
+    API.get("/api/user/history"),
+  ]);
+
+  const ratings  = ratingsRes.status  === "fulfilled" ? ratingsRes.value.ratings   : [];
+  const watchlist= watchlistRes.status=== "fulfilled" ? watchlistRes.value.watchlist: [];
+  const history  = historyRes.status  === "fulfilled" ? historyRes.value.history    : [];
+
+  /* ── Stats ───────────────────────────────────────────────────────── */
+  document.getElementById("statRatings").textContent   = ratings.length;
+  document.getElementById("statWatchlist").textContent = watchlist.length;
+  document.getElementById("statHistory").textContent   = history.length;
+  if (ratings.length) {
+    const avg = ratings.reduce((s, r) => s + r.score, 0) / ratings.length;
+    document.getElementById("statAvg").textContent = avg.toFixed(1) + "★";
+  }
+
+  /* ── Personalized picks based on top-rated + recent history ─────── */
+  async function loadPersonalized() {
+    const grid = document.getElementById("pickedGrid");
+    renderSkeletons(grid, 8);
+
+    // Build a preference profile from ratings and history
+    const topRated = [...ratings].sort((a,b) => b.score - a.score).slice(0, 3);
+    const recent   = history.slice(0, 3);
+    const seeds    = [...topRated, ...recent];
+
+    if (!seeds.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+        <div class="empty__icon">🎬</div>
+        <div class="empty__text">Rate some films to get personalised picks!</div>
+      </div>`;
+      return;
+    }
+
+    // Use the highest-rated movie as seed for content-based recs
+    const seed = seeds[0];
+    try {
+      // Get title from movie_id
+      const detail = await API.get(`/api/movies/${seed.movie_id}`);
+      const d = await API.post("/api/recommendations", {
+        movie_title: detail.title,
+        type: "tags",
+        top_n: 8,
+      });
+      // Filter out already-rated movies
+      const ratedIds = new Set(ratings.map(r => r.movie_id));
+      const filtered = d.recommendations.filter(m => !ratedIds.has(m.movie_id));
+      renderMovies(grid, filtered.length ? filtered : d.recommendations, "No picks found yet.");
+    } catch(_) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+        <div class="empty__icon">🎬</div><div class="empty__text">Rate some films first!</div>
+      </div>`;
+    }
+  }
+  loadPersonalized();
+
+  /* ── Render ratings grid with star overlay ───────────────────────── */
+  function renderRatings(grid, items) {
+    grid.innerHTML = "";
+    if (!items.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+        <div class="empty__icon">⭐</div>
+        <div class="empty__text">No ratings yet. Rate films on their detail page!</div>
+      </div>`;
+      return;
+    }
+    items.forEach((m, i) => {
+      const card = buildCard(m, i * 0.04);
+      // Inject star overlay
+      const overlay = document.createElement("div");
+      overlay.className = "rated-overlay";
+      overlay.innerHTML = Array.from({length:5},(_,idx) =>
+        `<i class="fa-${idx < m.score ? 'solid' : 'regular'} fa-star"
+          style="color:${idx < m.score ? 'var(--gold)' : 'var(--text3)'}"></i>`
+      ).join("");
+      card.appendChild(overlay);
+      grid.appendChild(card);
+    });
+  }
+
+  renderRatings(document.getElementById("ratingsGrid"), ratings);
+  renderMovies(document.getElementById("watchlistGrid"), watchlist,
+    "Your watchlist is empty. Add films from their detail pages!");
+  renderMovies(document.getElementById("historyGrid"), history,
+    "No viewing history yet. Browse some films!");
+
+  /* ── Tab switching ───────────────────────────────────────────────── */
+  document.getElementById("profileTabs").addEventListener("click", e => {
+    const tab = e.target.closest(".rec-tab");
+    if (!tab) return;
+    document.querySelectorAll("#profileTabs .rec-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    ["ratings","watchlist","history"].forEach(id => {
+      document.getElementById("tab" + id.charAt(0).toUpperCase() + id.slice(1)).style.display =
+        id === tab.dataset.tab ? "block" : "none";
+    });
+  });
+})();
+</script>
+{% endblock %}

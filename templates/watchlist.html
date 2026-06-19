@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Watchlist — CineMatch{% endblock %}
+{% block content %}
+<section class="section" style="max-width:1200px">
+  <div class="section__hd">
+    <div>
+      <span class="label">Your List</span>
+      <h1 class="heading" style="margin-top:.4rem">Watchlist</h1>
+    </div>
+    <span class="muted" id="wlCount" style="font-size:.9rem"></span>
+  </div>
+
+  <div id="wlGrid" class="movie-grid"></div>
+
+  <div id="wlEmpty" class="empty" style="display:none">
+    <div class="empty__icon">🔖</div>
+    <div class="empty__text">Your watchlist is empty.</div>
+    <a href="/browse" class="btn btn-outline" style="margin-top:1rem">Browse Films</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async()=>{
+  try{
+    const me = await API.get("/api/auth/me");
+    if(!me.logged_in){ window.location.href="/login"; return; }
+  }catch(_){ window.location.href="/login"; return; }
+
+  try{
+    const d = await API.get("/api/user/watchlist");
+    const grid = document.getElementById("wlGrid");
+    document.getElementById("wlCount").textContent = `${d.watchlist.length} film${d.watchlist.length!==1?"s":""}`;
+
+    if(!d.watchlist.length){
+      document.getElementById("wlEmpty").style.display="block";
+      return;
+    }
+
+    d.watchlist.forEach((item,i)=>{
+      const card = buildCard({
+        movie_id: item.movie_id,
+        title: item.title,
+        poster: item.poster,
+        release_year: item.release_year,
+      }, i*0.04);
+      grid.appendChild(card);
+    });
+  }catch(e){
+    document.getElementById("wlGrid").innerHTML=`<p class="muted">${esc(e.message)}</p>`;
+  }
+})();
+</script>
+{% endblock %}

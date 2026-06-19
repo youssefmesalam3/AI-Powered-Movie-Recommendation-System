@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — CineMatch{% endblock %}
+
+{% block content %}
+<div style="max-width:1340px;margin:0 auto;padding:2.5rem clamp(1rem,4vw,2.5rem)">
+
+  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:2.5rem;flex-wrap:wrap">
+    <div style="width:52px;height:52px;border-radius:var(--r-md);background:var(--gold);
+      display:flex;align-items:center;justify-content:center;color:#080a0f;font-size:1.4rem;flex-shrink:0">
+      <i class="fa-solid fa-shield-halved"></i>
+    </div>
+    <div>
+      <span class="label">Administration</span>
+      <h1 class="heading" style="margin-top:.2rem">Admin Panel</h1>
+    </div>
+    <div style="margin-left:auto">
+      <a href="/" class="btn btn-outline btn-sm">
+        <i class="fa-solid fa-arrow-left"></i> Back to Site
+      </a>
+    </div>
+  </div>
+
+  <!-- ══ SYSTEM STATUS ═══════════════════════════════════════════════ -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem">
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statUsers">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Total Users</div>
+    </div>
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statMovies">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Movies</div>
+    </div>
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statRatings">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Ratings</div>
+    </div>
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statWatchlists">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Watchlisted</div>
+    </div>
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statViews">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Views</div>
+    </div>
+    <div class="panel" style="padding:1.25rem;text-align:center">
+      <div style="font-size:1.8rem;font-weight:700;color:var(--gold)" id="statAvgRating">—</div>
+      <div class="muted" style="font-size:.8rem;margin-top:.25rem">Avg Rating</div>
+    </div>
+  </div>
+
+  <!-- ══ SYSTEM HEALTH ════════════════════════════════════════════════ -->
+  <div class="panel" style="padding:1.5rem;margin-bottom:2rem">
+    <h3 style="font-family:var(--ff-display);margin-bottom:1rem">System Health</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:.65rem" id="healthBadges">
+      <span class="badge" id="badgeData" style="opacity:.5">Data Engine</span>
+      <span class="badge" id="badgeCollab" style="opacity:.5">Collaborative ML</span>
+      <span class="badge" id="badgeDB">SQLite DB</span>
+    </div>
+    <p class="muted" style="font-size:.8rem;margin-top:.85rem" id="collabErrorMsg"></p>
+  </div>
+
+  <!-- ══ TABS ════════════════════════════════════════════════════════ -->
+  <div class="rec-tabs" id="adminTabs" style="margin-bottom:1.5rem">
+    <button class="rec-tab active" data-tab="users">
+      <i class="fa-solid fa-users"></i> Users
+    </button>
+    <button class="rec-tab" data-tab="movies">
+      <i class="fa-solid fa-film"></i> Top Movies
+    </button>
+    <button class="rec-tab" data-tab="recent">
+      <i class="fa-solid fa-clock"></i> Recent Signups
+    </button>
+  </div>
+
+  <!-- Users table -->
+  <div id="tabUsers">
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);
+        display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+        <h3 style="font-family:var(--ff-display)">All Users</h3>
+        <input class="search-input" id="userSearch" type="text"
+               placeholder="Filter users…" style="max-width:260px;padding-left:1rem"/>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="usersTable" style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border);font-size:.75rem;
+              text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">
+              <th style="padding:.85rem 1.25rem;text-align:left">ID</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Username</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Email</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Joined</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Role</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr><td colspan="6" style="padding:2rem;text-align:center;color:var(--text2)">
+              <i class="fa-solid fa-spinner fa-spin"></i> Loading users…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top movies table -->
+  <div id="tabMovies" style="display:none">
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border)">
+        <h3 style="font-family:var(--ff-display)">Most Rated Movies</h3>
+      </div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border);font-size:.75rem;
+              text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">
+              <th style="padding:.85rem 1.25rem;text-align:left">Movie ID</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Ratings Count</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Avg Score</th>
+            </tr>
+          </thead>
+          <tbody id="moviesBody">
+            <tr><td colspan="3" style="padding:2rem;text-align:center;color:var(--text2)">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent signups -->
+  <div id="tabRecent" style="display:none">
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border)">
+        <h3 style="font-family:var(--ff-display)">Recent Signups</h3>
+      </div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border);font-size:.75rem;
+              text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">
+              <th style="padding:.85rem 1.25rem;text-align:left">Username</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Email</th>
+              <th style="padding:.85rem 1.25rem;text-align:left">Joined</th>
+            </tr>
+          </thead>
+          <tbody id="recentBody">
+            <tr><td colspan="3" style="padding:2rem;text-align:center;color:var(--text2)">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<style>
+.badge{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .8rem;
+  border-radius:999px;font-size:.76rem;font-weight:600;
+  background:var(--bg3);border:1px solid var(--border);color:var(--text2)}
+.badge.ok{background:rgba(82,201,126,.12);border-color:rgba(82,201,126,.4);color:#52c97e}
+.badge.err{background:rgba(224,85,85,.12);border-color:rgba(224,85,85,.35);color:#e05555}
+.badge.warn{background:rgba(212,168,83,.12);border-color:var(--gold);color:var(--gold)}
+
+#usersTable tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+#usersTable tbody tr:hover{background:var(--bg2)}
+#usersTable tbody td{padding:.75rem 1.25rem;font-size:.88rem}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  /* Guard: must be admin */
+  try {
+    const me = await API.get("/api/auth/me");
+    if (!me.logged_in || !me.is_admin) { window.location.href = "/"; return; }
+  } catch(_) { window.location.href = "/"; return; }
+
+  /* ── Load analytics ─────────────────────────────────────────────── */
+  let allUsers = [];
+  try {
+    const d = await API.get("/api/admin/analytics");
+    document.getElementById("statUsers").textContent     = d.total_users?.toLocaleString() ?? "—";
+    document.getElementById("statMovies").textContent    = d.movie_count?.toLocaleString() ?? "—";
+    document.getElementById("statRatings").textContent   = d.total_ratings?.toLocaleString() ?? "—";
+    document.getElementById("statWatchlists").textContent= d.total_watchlists?.toLocaleString() ?? "—";
+    document.getElementById("statViews").textContent     = d.total_views?.toLocaleString() ?? "—";
+    document.getElementById("statAvgRating").textContent = d.avg_rating ? d.avg_rating + "★" : "—";
+
+    /* Health badges */
+    const badgeData   = document.getElementById("badgeData");
+    const badgeCollab = document.getElementById("badgeCollab");
+    const badgeDB     = document.getElementById("badgeDB");
+
+    if (d.data_ready) { badgeData.className   = "badge ok"; badgeData.innerHTML   = '<i class="fa-solid fa-circle-check"></i> Data Engine'; }
+    else              { badgeData.className   = "badge err"; badgeData.innerHTML   = '<i class="fa-solid fa-circle-xmark"></i> Data Engine'; }
+
+    if (d.collab_ready) { badgeCollab.className = "badge ok"; badgeCollab.innerHTML = '<i class="fa-solid fa-circle-check"></i> Collaborative ML'; }
+    else                { badgeCollab.className = "badge warn"; badgeCollab.innerHTML= '<i class="fa-solid fa-triangle-exclamation"></i> Collaborative ML'; }
+
+    badgeDB.className = "badge ok";
+    badgeDB.innerHTML = '<i class="fa-solid fa-circle-check"></i> SQLite DB';
+
+    if (d.collab_error) {
+      document.getElementById("collabErrorMsg").textContent = "Collab note: " + d.collab_error;
+    }
+
+    /* Top movies */
+    const moviesBody = document.getElementById("moviesBody");
+    if (d.top_rated_movies?.length) {
+      moviesBody.innerHTML = d.top_rated_movies.map(m => `
+        <tr>
+          <td><a href="/movie/${m.movie_id}" style="color:var(--gold)">${m.movie_id}</a></td>
+          <td>${m.cnt}</td>
+          <td>${Number(m.avg_score).toFixed(2)} ★</td>
+        </tr>`).join("");
+    } else {
+      moviesBody.innerHTML = "<tr><td colspan='3' style='padding:1.5rem;text-align:center;color:var(--text2)'>No ratings yet.</td></tr>";
+    }
+
+    /* Recent users */
+    const recentBody = document.getElementById("recentBody");
+    if (d.recent_users?.length) {
+      recentBody.innerHTML = d.recent_users.map(u => `
+        <tr>
+          <td style="font-weight:500">${esc(u.username)}</td>
+          <td style="color:var(--text2)">${esc(u.email)}</td>
+          <td style="color:var(--text2)">${(u.join_date||"").slice(0,10)}</td>
+        </tr>`).join("");
+    } else {
+      recentBody.innerHTML = "<tr><td colspan='3' style='padding:1.5rem;text-align:center;color:var(--text2)'>No users yet.</td></tr>";
+    }
+  } catch(e) {
+    Toast.error("Failed to load analytics: " + e.message);
+  }
+
+  /* ── Load users table ────────────────────────────────────────────── */
+  try {
+    const d = await API.get("/api/admin/users");
+    allUsers = d.users || [];
+    renderUsersTable(allUsers);
+  } catch(e) {
+    document.getElementById("usersBody").innerHTML =
+      `<tr><td colspan="6" style="padding:1.5rem;text-align:center;color:#e88">${esc(e.message)}</td></tr>`;
+  }
+
+  function renderUsersTable(users) {
+    const tbody = document.getElementById("usersBody");
+    if (!users.length) {
+      tbody.innerHTML = "<tr><td colspan='6' style='padding:2rem;text-align:center;color:var(--text2)'>No users found.</td></tr>";
+      return;
+    }
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td style="color:var(--text3);font-size:.8rem">${u.user_id}</td>
+        <td>
+          <span style="font-weight:500">${esc(u.username)}</span>
+          ${u.is_admin ? '<span style="font-size:.7rem;color:var(--gold);margin-left:.4rem;font-weight:600">ADMIN</span>' : ""}
+        </td>
+        <td style="color:var(--text2)">${esc(u.email)}</td>
+        <td style="color:var(--text2)">${(u.join_date||"").slice(0,10)}</td>
+        <td>
+          <span class="badge ${u.is_admin ? 'warn' : ''}" style="font-size:.7rem">
+            ${u.is_admin ? "Admin" : "User"}
+          </span>
+        </td>
+        <td>
+          <button class="btn btn-ghost btn-sm promote-btn"
+                  data-id="${u.user_id}" data-admin="${u.is_admin ? 1 : 0}"
+                  style="font-size:.78rem;color:var(--text2)">
+            ${u.is_admin ? "Demote" : "Make Admin"}
+          </button>
+        </td>
+      </tr>`).join("");
+
+    /* Promote/demote buttons */
+    tbody.querySelectorAll(".promote-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const uid      = parseInt(btn.dataset.id);
+        const isAdmin  = parseInt(btn.dataset.admin);
+        try {
+          await API.post("/api/admin/users/set-admin", {
+            user_id: uid, is_admin: !isAdmin
+          });
+          Toast.success(isAdmin ? "User demoted." : "User promoted to admin.");
+          const d = await API.get("/api/admin/users");
+          allUsers = d.users || [];
+          renderUsersTable(allUsers);
+        } catch(e) { Toast.error(e.message); }
+      });
+    });
+  }
+
+  /* User search filter */
+  document.getElementById("userSearch").addEventListener("input", function() {
+    const q = this.value.trim().toLowerCase();
+    renderUsersTable(q
+      ? allUsers.filter(u => u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+      : allUsers
+    );
+  });
+
+  /* ── Tab switching ───────────────────────────────────────────────── */
+  document.getElementById("adminTabs").addEventListener("click", e => {
+    const tab = e.target.closest(".rec-tab");
+    if (!tab) return;
+    document.querySelectorAll("#adminTabs .rec-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    ["users","movies","recent"].forEach(id => {
+      const el = document.getElementById("tab" + id.charAt(0).toUpperCase() + id.slice(1));
+      if (el) el.style.display = id === tab.dataset.tab ? "block" : "none";
+    });
+  });
+})();
+</script>
+{% endblock %}

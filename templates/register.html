@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Register — CineMatch{% endblock %}
+
+{% block content %}
+<div style="min-height:calc(100vh - var(--nav-h));display:flex;align-items:center;
+  justify-content:center;padding:2rem 1rem">
+
+  <div style="width:100%;max-width:460px">
+    <div style="text-align:center;margin-bottom:2rem">
+      <span class="label">Join CineMatch</span>
+      <h1 class="heading" style="margin-top:.4rem">Create an Account</h1>
+      <p class="muted" style="margin-top:.4rem;font-size:.88rem">
+        Already have an account? <a href="/login" style="color:var(--gold)">Sign in</a>
+      </p>
+    </div>
+
+    <div class="panel" style="padding:2rem">
+      <div id="regErrors" style="display:none;background:rgba(224,85,85,.12);border:1px solid
+        rgba(224,85,85,.35);border-radius:var(--r-sm);padding:.75rem 1rem;margin-bottom:1.25rem;
+        font-size:.85rem;color:#e88"></div>
+
+      <div style="display:flex;flex-direction:column;gap:1.1rem">
+
+        <div>
+          <label class="form-label">Username</label>
+          <input class="search-input" id="regUser" type="text"
+                 placeholder="3–30 chars, letters/numbers/-/_"
+                 style="width:100%;padding-left:1rem" autocomplete="username"/>
+        </div>
+
+        <div>
+          <label class="form-label">Email</label>
+          <input class="search-input" id="regEmail" type="email"
+                 placeholder="you@example.com"
+                 style="width:100%;padding-left:1rem" autocomplete="email"/>
+        </div>
+
+        <div>
+          <label class="form-label">Password</label>
+          <div style="position:relative">
+            <input class="search-input" id="regPass" type="password"
+                   placeholder="At least 6 characters"
+                   style="width:100%;padding-left:1rem;padding-right:2.8rem"
+                   autocomplete="new-password"/>
+            <button id="togglePass" style="position:absolute;right:.9rem;top:50%;
+              transform:translateY(-50%);background:none;border:none;
+              color:var(--text2);cursor:pointer;padding:0">
+              <i class="fa-regular fa-eye" id="passEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Password strength bar -->
+        <div id="strengthWrap" style="display:none">
+          <div style="height:4px;background:var(--bg3);border-radius:99px;overflow:hidden">
+            <div id="strengthBar" style="height:100%;width:0%;border-radius:99px;
+              transition:width .3s,background .3s"></div>
+          </div>
+          <p style="font-size:.72rem;color:var(--text2);margin-top:.25rem" id="strengthLabel"></p>
+        </div>
+
+        <button class="btn btn-primary" id="regBtn"
+                style="width:100%;justify-content:center;padding:.85rem;font-size:.95rem;margin-top:.25rem">
+          <i class="fa-solid fa-user-plus"></i> Create Account
+        </button>
+      </div>
+    </div>
+
+    <p class="muted" style="text-align:center;margin-top:1.25rem;font-size:.82rem">
+      <a href="/" style="color:var(--text2)">← Back to home</a>
+    </p>
+  </div>
+</div>
+
+<style>
+.form-label {
+  font-size:.78rem;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--text2);display:block;margin-bottom:.45rem;
+}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const regUser  = document.getElementById("regUser");
+  const regEmail = document.getElementById("regEmail");
+  const regPass  = document.getElementById("regPass");
+  const regBtn   = document.getElementById("regBtn");
+  const errBox   = document.getElementById("regErrors");
+  const toggle   = document.getElementById("togglePass");
+  const eyeIcon  = document.getElementById("passEyeIcon");
+  const strengthWrap  = document.getElementById("strengthWrap");
+  const strengthBar   = document.getElementById("strengthBar");
+  const strengthLabel = document.getElementById("strengthLabel");
+
+  toggle.addEventListener("click", () => {
+    const isPass = regPass.type === "password";
+    regPass.type = isPass ? "text" : "password";
+    eyeIcon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+  });
+
+  /* Password strength */
+  regPass.addEventListener("input", () => {
+    const v = regPass.value;
+    if (!v) { strengthWrap.style.display = "none"; return; }
+    strengthWrap.style.display = "block";
+    let score = 0;
+    if (v.length >= 6)  score++;
+    if (v.length >= 10) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/[0-9]/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    const pct = (score / 5) * 100;
+    const colors = ["#e05555","#e05555","#d4a853","#52c97e","#52c97e"];
+    const labels = ["Very weak","Weak","Fair","Strong","Very strong"];
+    strengthBar.style.width = pct + "%";
+    strengthBar.style.background = colors[score - 1] || "#e05555";
+    strengthLabel.textContent = labels[score - 1] || "";
+  });
+
+  function showErrors(msgs) {
+    errBox.innerHTML = Array.isArray(msgs)
+      ? msgs.map(m => `<div>• ${esc(m)}</div>`).join("")
+      : esc(msgs);
+    errBox.style.display = "block";
+  }
+
+  async function doRegister() {
+    const username = regUser.value.trim();
+    const email    = regEmail.value.trim();
+    const password = regPass.value;
+
+    if (!username || !email || !password) {
+      showErrors("Please fill in all fields.");
+      return;
+    }
+
+    regBtn.disabled = true;
+    regBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating account…';
+    errBox.style.display = "none";
+
+    try {
+      const d = await API.post("/api/auth/register", { username, email, password });
+      if (d.success) {
+        window.location.href = "/profile";
+      }
+    } catch(e) {
+      showErrors(e.message || "Registration failed.");
+      regBtn.disabled = false;
+      regBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
+    }
+  }
+
+  regBtn.addEventListener("click", doRegister);
+  [regUser, regEmail, regPass].forEach(el =>
+    el.addEventListener("keydown", e => { if(e.key === "Enter") doRegister(); })
+  );
+})();
+</script>
+{% endblock %}

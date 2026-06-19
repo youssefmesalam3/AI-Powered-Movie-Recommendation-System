@@ -1,0 +1,547 @@
+{% extends "base.html" %}
+{% block title %}Discover — CineMatch{% endblock %}
+
+{% block content %}
+<section class="section" style="max-width:1340px">
+
+  <div style="margin-bottom:2.5rem">
+    <span class="label">Discover</span>
+    <h1 class="heading" style="margin-top:.4rem">Find Your Next Watch</h1>
+    <p class="muted" style="margin-top:.35rem">
+      Four engines: content similarity, personalised collaborative filtering, hybrid blend, or your mood.
+    </p>
+  </div>
+
+  <!-- ══ ENGINE TABS ═══════════════════════════════════════════════ -->
+  <div class="engine-tabs" id="engineTabs">
+    <button class="engine-tab active" data-engine="content">
+      <i class="fa-solid fa-film"></i>
+      <span>Content-Based</span>
+      <small>by movie similarity</small>
+    </button>
+    <button class="engine-tab" data-engine="collaborative">
+      <i class="fa-solid fa-users"></i>
+      <span>Collaborative</span>
+      <small>by user ratings</small>
+    </button>
+    <button class="engine-tab" data-engine="hybrid">
+      <i class="fa-solid fa-sliders"></i>
+      <span>Hybrid</span>
+      <small>best of both</small>
+    </button>
+    <button class="engine-tab" data-engine="emotion">
+      <i class="fa-solid fa-face-smile"></i>
+      <span>By Mood</span>
+      <small>camera or selfie</small>
+    </button>
+  </div>
+
+  <!-- ══ CONTENT PANEL ════════════════════════════════════════════ -->
+  <div class="engine-panel active" id="panel-content">
+    <div class="panel">
+      <div class="panel__title"><i class="fa-solid fa-film panel__icon"></i> Pick a Movie</div>
+
+      <div class="search-wrap" style="position:relative;margin-bottom:.85rem">
+        <i class="fa-solid fa-magnifying-glass s-icon"></i>
+        <input class="search-input" id="contentSearch" type="text"
+               placeholder="Search a film you enjoy…" autocomplete="off"/>
+        <div class="ac-drop" id="contentAc" style="display:none"></div>
+      </div>
+
+      <div class="sel-movie" id="contentSelMovie">
+        <img class="sel-movie__poster" id="contentSelPoster" src="" alt="">
+        <div>
+          <div class="sel-movie__title" id="contentSelTitle"></div>
+          <div class="sel-movie__year"  id="contentSelYear"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="contentClear" style="margin-left:auto">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p class="muted" style="font-size:.8rem;margin-bottom:.6rem">Engine:</p>
+      <div class="rec-tabs" id="recTabs">
+        <button class="rec-tab active" data-type="tags">✦ Overall</button>
+        <button class="rec-tab" data-type="genres">Genre</button>
+        <button class="rec-tab" data-type="cast">Cast</button>
+        <button class="rec-tab" data-type="production">Studio</button>
+        <button class="rec-tab" data-type="keywords">Keywords</button>
+      </div>
+
+      <button class="btn btn-primary" id="contentRecBtn"
+              style="width:100%;justify-content:center" disabled>
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Get Recommendations
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ COLLABORATIVE PANEL ══════════════════════════════════════ -->
+  <div class="engine-panel" id="panel-collaborative" style="display:none">
+    <div class="panel">
+      <div class="panel__title"><i class="fa-solid fa-users panel__icon"></i> Your Profile</div>
+
+      <div id="collabUnavailable" style="display:none;margin-bottom:1rem">
+        <div class="info-box info-box--warn">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          Collaborative engine not available. Add <code>ratings.csv</code> and
+          <code>links.csv</code> from Kaggle to <code>Files/</code> to enable it.
+        </div>
+      </div>
+
+      <div id="collabAvailable">
+        <p class="muted" style="font-size:.82rem;margin-bottom:.85rem">
+          Enter your MovieLens user ID to get personalised picks based on your rating history.
+        </p>
+
+        <div style="display:flex;gap:.65rem;margin-bottom:1rem">
+          <input class="search-input" id="collabUserId" type="number"
+                 placeholder="User ID (e.g. 1)" style="flex:1;padding-left:.9rem"/>
+          <button class="btn btn-outline btn-sm" id="collabSampleBtn">
+            <i class="fa-solid fa-shuffle"></i> Try sample
+          </button>
+        </div>
+
+        <div id="collabProfile" style="display:none;
+          background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-md);
+          padding:1rem;margin-bottom:1rem">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem">
+            <div>
+              <div style="font-weight:600" id="profileUserId"></div>
+              <div class="muted" style="font-size:.8rem" id="profileStats"></div>
+            </div>
+            <span class="badge badge-gold" id="profileInModel"></span>
+          </div>
+          <p class="muted" style="font-size:.75rem;margin-bottom:.5rem">Top rated films:</p>
+          <div style="display:flex;gap:.6rem;overflow-x:auto;padding-bottom:.4rem" id="profileTopRated"></div>
+        </div>
+
+        <button class="btn btn-primary" id="collabRecBtn"
+                style="width:100%;justify-content:center" disabled>
+          <i class="fa-solid fa-users"></i> Recommend for Me
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ HYBRID PANEL ═════════════════════════════════════════════ -->
+  <div class="engine-panel" id="panel-hybrid" style="display:none">
+    <div class="panel">
+      <div class="panel__title"><i class="fa-solid fa-sliders panel__icon"></i> Hybrid Settings</div>
+
+      <div id="hybridUnavailable" style="display:none;margin-bottom:1rem">
+        <div class="info-box info-box--warn">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          Collaborative engine not available — hybrid requires it.
+        </div>
+      </div>
+
+      <div id="hybridAvailable">
+        <label style="font-size:.82rem;color:var(--text2);display:block;margin-bottom:.35rem">MovieLens User ID</label>
+        <input class="search-input" id="hybridUserId" type="number"
+               placeholder="User ID" style="margin-bottom:.85rem;padding-left:.9rem"/>
+
+        <label style="font-size:.82rem;color:var(--text2);display:block;margin-bottom:.35rem">Movie anchor (for content scoring)</label>
+        <div class="search-wrap" style="position:relative;margin-bottom:.85rem">
+          <i class="fa-solid fa-magnifying-glass s-icon"></i>
+          <input class="search-input" id="hybridSearch" type="text"
+                 placeholder="Search a film…" autocomplete="off"/>
+          <div class="ac-drop" id="hybridAc" style="display:none"></div>
+        </div>
+
+        <div class="sel-movie" id="hybridSelMovie">
+          <img class="sel-movie__poster" id="hybridSelPoster" src="" alt="">
+          <div><div class="sel-movie__title" id="hybridSelTitle"></div></div>
+          <button class="btn btn-ghost btn-sm" id="hybridClear" style="margin-left:auto">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div style="margin-bottom:1rem">
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--text2);margin-bottom:.4rem">
+            <span>← More Content</span>
+            <span id="alphaLabel">60% Collaborative</span>
+            <span>More Collaborative →</span>
+          </div>
+          <input type="range" id="alphaSlider" min="0" max="100" value="60"
+                 style="width:100%" oninput="updateAlphaLabel(this.value)"/>
+        </div>
+
+        <button class="btn btn-primary" id="hybridRecBtn"
+                style="width:100%;justify-content:center" disabled>
+          <i class="fa-solid fa-sliders"></i> Get Hybrid Recommendations
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EMOTION PANEL ════════════════════════════════════════════ -->
+  <div class="engine-panel" id="panel-emotion" style="display:none">
+    <div class="panel">
+      <div class="panel__title"><i class="fa-solid fa-face-smile panel__icon"></i> By Mood</div>
+
+      <p class="muted" style="font-size:.8rem;margin-bottom:.7rem">Choose your current mood:</p>
+      <div class="emotion-grid" id="emotionGrid">
+        <button class="emotion-btn" data-emotion="happy"><span class="emotion-btn__icon">😄</span>Happy</button>
+        <button class="emotion-btn" data-emotion="sad"><span class="emotion-btn__icon">😢</span>Sad</button>
+        <button class="emotion-btn" data-emotion="angry"><span class="emotion-btn__icon">😠</span>Angry</button>
+        <button class="emotion-btn" data-emotion="fear"><span class="emotion-btn__icon">😨</span>Fear</button>
+        <button class="emotion-btn" data-emotion="surprise"><span class="emotion-btn__icon">😲</span>Surprise</button>
+        <button class="emotion-btn" data-emotion="disgust"><span class="emotion-btn__icon">🤢</span>Disgust</button>
+        <button class="emotion-btn" data-emotion="neutral"><span class="emotion-btn__icon">😐</span>Neutral</button>
+      </div>
+
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:1.1rem">
+        <span class="muted" style="font-size:.78rem">or detect automatically:</span>
+        <button class="btn btn-outline btn-sm" id="camBtn">
+          <i class="fa-solid fa-camera"></i> Camera
+        </button>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">
+          <i class="fa-solid fa-upload"></i> Upload
+          <input type="file" id="photoInput" accept="image/*" style="display:none">
+        </label>
+      </div>
+
+      <div class="cam-panel" id="camPanel" style="display:none;margin-top:1rem">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <div class="cam-panel__ctrl">
+          <button class="btn btn-primary btn-sm" id="captureBtn">
+            <i class="fa-solid fa-camera-rotate"></i> Capture
+          </button>
+          <button class="btn btn-outline btn-sm" id="camClose">Close</button>
+        </div>
+      </div>
+
+      <div class="detect-result" id="detectResult" style="display:none;margin-top:1rem">
+        <span class="detect-result__icon" id="detectIcon"></span>
+        <div>
+          <div class="detect-label" id="detectLabel"></div>
+          <div class="detect-conf"  id="detectConf"></div>
+        </div>
+        <span class="badge badge-gold" style="margin-left:auto" id="detectBackend"></span>
+      </div>
+
+      <button class="btn btn-primary" id="emotionRecBtn"
+              style="width:100%;justify-content:center;margin-top:1rem" disabled>
+        <i class="fa-solid fa-face-smile-wink"></i> Recommend by Mood
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ RESULTS ══════════════════════════════════════════════════ -->
+  <div id="resultsSection" style="margin-top:3.5rem;display:none">
+    <div class="section__hd">
+      <h2 class="heading" id="resultsHeading">Recommendations</h2>
+      <span class="badge badge-muted" id="resultsEngine"></span>
+    </div>
+    <div id="hybridLegend" style="display:none;margin-bottom:1.25rem;
+      background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-md);
+      padding:.85rem 1rem;font-size:.82rem;color:var(--text2)">
+      <i class="fa-solid fa-circle-info" style="color:var(--gold)"></i>
+      Hybrid score blends collaborative user preferences with content similarity.
+      Adjust the alpha slider to shift the balance.
+    </div>
+    <div class="movie-grid" id="resultsGrid"></div>
+  </div>
+
+</section>
+
+<style>
+.engine-tabs{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.75rem}
+.engine-tab{display:flex;flex-direction:column;align-items:center;gap:.2rem;
+  padding:.85rem 1.4rem;border-radius:var(--r-lg);border:1px solid var(--border);
+  background:var(--bg1);cursor:pointer;transition:all var(--dur);min-width:130px}
+.engine-tab i{font-size:1.3rem;color:var(--text3);transition:color var(--dur)}
+.engine-tab span{font-size:.88rem;font-weight:600;color:var(--text2)}
+.engine-tab small{font-size:.72rem;color:var(--text3)}
+.engine-tab:hover{border-color:var(--border-hover)}
+.engine-tab:hover i,.engine-tab:hover span{color:var(--text1)}
+.engine-tab.active{border-color:var(--gold);background:var(--gold-dim)}
+.engine-tab.active i,.engine-tab.active span{color:var(--gold-lt)}
+.info-box--warn{background:rgba(212,168,83,.1);border:1px solid rgba(212,168,83,.3);
+  color:var(--gold-lt);padding:.85rem 1rem;border-radius:var(--r-md);
+  font-size:.84rem;display:flex;align-items:center;gap:.65rem}
+.profile-thumb{flex-shrink:0;width:52px;text-align:center}
+.profile-thumb img{width:52px;height:78px;border-radius:6px;object-fit:cover;margin-bottom:.25rem}
+.profile-thumb p{font-size:.65rem;color:var(--text2);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:52px}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const EMOTION_ICONS={happy:"😄",sad:"😢",angry:"😠",fear:"😨",surprise:"😲",disgust:"🤢",neutral:"😐"};
+  let contentMovie=null, hybridMovie=null, selEmotion=null;
+  let selRecType="tags", camStream=null, collabAvail=false;
+
+  /* ── Check collab availability ──────────────────────────────────── */
+  (async()=>{
+    try{
+      const s=await API.get("/api/collaborative/status");
+      collabAvail=s.available;
+      if(!collabAvail){
+        document.getElementById("collabUnavailable").style.display="block";
+        document.getElementById("collabAvailable").style.display="none";
+        document.getElementById("hybridUnavailable").style.display="block";
+        document.getElementById("hybridAvailable").style.display="none";
+      }
+    }catch(_){ collabAvail=false; }
+  })();
+
+  /* ── Engine tabs ─────────────────────────────────────────────────── */
+  document.getElementById("engineTabs").addEventListener("click", e=>{
+    const tab=e.target.closest(".engine-tab"); if(!tab) return;
+    document.querySelectorAll(".engine-tab").forEach(t=>t.classList.remove("active"));
+    tab.classList.add("active");
+    document.querySelectorAll(".engine-panel").forEach(p=>p.style.display="none");
+    document.getElementById("panel-"+tab.dataset.engine).style.display="block";
+    hideResults();
+  });
+
+  function hideResults(){
+    document.getElementById("resultsSection").style.display="none";
+    document.getElementById("hybridLegend").style.display="none";
+  }
+
+  /* ══ CONTENT ENGINE ════════════════════════════════════════════ */
+  wireMovieSearch("contentSearch","contentAc", m=>{
+    contentMovie=m;
+    showSel("contentSelMovie","contentSelPoster","contentSelTitle","contentSelYear",m);
+    document.getElementById("contentRecBtn").disabled=false;
+  });
+  document.getElementById("contentClear").addEventListener("click",()=>{
+    contentMovie=null;
+    document.getElementById("contentSelMovie").classList.remove("show");
+    document.getElementById("contentSearch").value="";
+    document.getElementById("contentRecBtn").disabled=true;
+  });
+  document.getElementById("recTabs").addEventListener("click",e=>{
+    const tab=e.target.closest(".rec-tab"); if(!tab) return;
+    document.querySelectorAll("#recTabs .rec-tab").forEach(t=>t.classList.remove("active"));
+    tab.classList.add("active"); selRecType=tab.dataset.type;
+  });
+  document.getElementById("contentRecBtn").addEventListener("click",async()=>{
+    if(!contentMovie) return;
+    const btn=document.getElementById("contentRecBtn");
+    setBusy(btn,"Loading…");
+    try{
+      const d=await API.post("/api/recommendations",{movie_title:contentMovie.title,type:selRecType,top_n:15});
+      showResults(`Similar to "${contentMovie.title}"`,d.recommendations,"Content-Based");
+    }catch(e){ Toast.error(e.message); }
+    finally{ setIdle(btn,"<i class='fa-solid fa-wand-magic-sparkles'></i> Get Recommendations"); }
+  });
+
+  /* ══ COLLABORATIVE ENGINE ═══════════════════════════════════════ */
+  const loadProfile=debounce(async uid=>{
+    if(!uid||!collabAvail) return;
+    try{
+      const p=await API.get(`/api/collaborative/users/${uid}`);
+      document.getElementById("profileUserId").textContent=`User #${p.user_id}`;
+      document.getElementById("profileStats").textContent=`${p.total_ratings} ratings · avg ${p.avg_rating}`;
+      document.getElementById("profileInModel").textContent=p.in_model?"In model":"Not in model";
+      const strip=document.getElementById("profileTopRated");
+      strip.innerHTML=(p.top_rated||[]).slice(0,6).map(m=>`
+        <div class="profile-thumb">
+          <img src="${esc(m.poster||'/static/img/no-poster.svg')}"
+               onerror="this.src='/static/img/no-poster.svg'" alt="">
+          <p title="${esc(m.title)}">${esc(m.title)}</p>
+          <p style="color:var(--gold)">★ ${m.score}</p>
+        </div>`).join("");
+      document.getElementById("collabProfile").style.display="block";
+      document.getElementById("collabRecBtn").disabled=!p.in_model;
+    }catch(_){ document.getElementById("collabProfile").style.display="none"; }
+  },600);
+
+  document.getElementById("collabUserId").addEventListener("input",e=>loadProfile(e.target.value.trim()));
+  document.getElementById("collabSampleBtn").addEventListener("click",async()=>{
+    try{
+      const d=await API.get("/api/collaborative/users/sample");
+      const uid=d.users[Math.floor(Math.random()*Math.min(d.users.length,20))];
+      document.getElementById("collabUserId").value=uid;
+      loadProfile(uid);
+    }catch(e){ Toast.error(e.message); }
+  });
+  document.getElementById("collabRecBtn").addEventListener("click",async()=>{
+    const uid=parseInt(document.getElementById("collabUserId").value);
+    if(!uid) return;
+    const btn=document.getElementById("collabRecBtn");
+    setBusy(btn,"Loading…");
+    try{
+      const d=await API.post("/api/recommendations/collaborative",{user_id:uid,top_n:15});
+      showResults(`Recommendations for User #${uid}`,d.recommendations,"Collaborative");
+    }catch(e){ Toast.error(e.message); }
+    finally{ setIdle(btn,"<i class='fa-solid fa-users'></i> Recommend for Me"); }
+  });
+
+  /* ══ HYBRID ENGINE ══════════════════════════════════════════════ */
+  wireMovieSearch("hybridSearch","hybridAc", m=>{
+    hybridMovie=m;
+    showSel("hybridSelMovie","hybridSelPoster","hybridSelTitle",null,m);
+    checkHybridReady();
+  });
+  document.getElementById("hybridClear").addEventListener("click",()=>{
+    hybridMovie=null;
+    document.getElementById("hybridSelMovie").classList.remove("show");
+    document.getElementById("hybridSearch").value="";
+    checkHybridReady();
+  });
+  document.getElementById("hybridUserId").addEventListener("input",checkHybridReady);
+  function checkHybridReady(){
+    const uid=document.getElementById("hybridUserId").value.trim();
+    document.getElementById("hybridRecBtn").disabled=!(uid&&hybridMovie&&collabAvail);
+  }
+  window.updateAlphaLabel=function(v){
+    document.getElementById("alphaLabel").textContent=`${v}% Collaborative · ${100-v}% Content`;
+  };
+  document.getElementById("hybridRecBtn").addEventListener("click",async()=>{
+    const uid=parseInt(document.getElementById("hybridUserId").value);
+    const alpha=parseInt(document.getElementById("alphaSlider").value)/100;
+    if(!uid||!hybridMovie) return;
+    const btn=document.getElementById("hybridRecBtn");
+    setBusy(btn,"Loading…");
+    try{
+      const d=await API.post("/api/recommendations/hybrid",{
+        user_id:uid,movie_title:hybridMovie.title,top_n:15,alpha
+      });
+      showResults(`Hybrid for User #${uid}`,d.recommendations,`Hybrid (α=${alpha.toFixed(2)})`);
+      document.getElementById("hybridLegend").style.display="block";
+    }catch(e){ Toast.error(e.message); }
+    finally{ setIdle(btn,"<i class='fa-solid fa-sliders'></i> Get Hybrid Recommendations"); }
+  });
+
+  /* ══ EMOTION ENGINE ═════════════════════════════════════════════ */
+  document.getElementById("emotionGrid").addEventListener("click",e=>{
+    const btn=e.target.closest(".emotion-btn"); if(!btn) return;
+    document.querySelectorAll(".emotion-btn").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active"); selEmotion=btn.dataset.emotion;
+    document.getElementById("emotionRecBtn").disabled=false;
+  });
+  document.getElementById("emotionRecBtn").addEventListener("click",()=>fetchEmotionRecs(selEmotion));
+
+  async function fetchEmotionRecs(emotion){
+    if(!emotion) return;
+    const btn=document.getElementById("emotionRecBtn");
+    setBusy(btn,"Loading…");
+    try{
+      const d=await API.post("/api/recommendations/by-emotion",{emotion,top_n:15});
+      showResults(`Films for your ${emotion} mood`,d.recommendations,"Mood-Based");
+    }catch(e){ Toast.error(e.message); }
+    finally{ setIdle(btn,"<i class='fa-solid fa-face-smile-wink'></i> Recommend by Mood"); }
+  }
+
+  /* Camera */
+  document.getElementById("camBtn").addEventListener("click",async()=>{
+    try{
+      camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});
+      document.getElementById("camVideo").srcObject=camStream;
+      document.getElementById("camPanel").style.display="block";
+      document.getElementById("camBtn").style.display="none";
+    }catch(_){ Toast.error("Camera access denied."); }
+  });
+  document.getElementById("camClose").addEventListener("click",stopCam);
+  function stopCam(){
+    if(camStream) camStream.getTracks().forEach(t=>t.stop());
+    camStream=null; document.getElementById("camVideo").srcObject=null;
+    document.getElementById("camPanel").style.display="none";
+    document.getElementById("camBtn").style.display="";
+  }
+  document.getElementById("captureBtn").addEventListener("click",()=>{
+    const v=document.getElementById("camVideo");
+    const c=document.createElement("canvas");
+    c.width=v.videoWidth||640; c.height=v.videoHeight||480;
+    c.getContext("2d").drawImage(v,0,0);
+    c.toBlob(blob=>analyzeEmotion(blob),"image/jpeg",.9);
+    stopCam();
+  });
+  document.getElementById("photoInput").addEventListener("change",()=>{
+    const f=document.getElementById("photoInput").files[0]; if(!f) return;
+    analyzeEmotion(f); document.getElementById("photoInput").value="";
+  });
+  async function analyzeEmotion(blob){
+    document.getElementById("detectResult").style.display="none";
+    document.getElementById("emotionRecBtn").disabled=true;
+    document.getElementById("emotionRecBtn").innerHTML=
+      "<span class='spinner' style='width:16px;height:16px;border-width:2px'></span> Detecting…";
+    const fd=new FormData(); fd.append("image",blob,"face.jpg");
+    try{
+      const r=await API.postForm("/api/emotion/analyze",fd);
+      const em=r.dominant_emotion;
+      document.getElementById("detectIcon").textContent=EMOTION_ICONS[em]||"🎭";
+      document.getElementById("detectLabel").textContent=em;
+      const conf=r.scores?.[em];
+      document.getElementById("detectConf").textContent=conf?`Confidence: ${(conf*100).toFixed(0)}%`:"";
+      document.getElementById("detectBackend").textContent=r.model_backend||"";
+      document.getElementById("detectResult").style.display="flex";
+      document.querySelectorAll(".emotion-btn").forEach(b=>b.classList.toggle("active",b.dataset.emotion===em));
+      selEmotion=em;
+      document.getElementById("emotionRecBtn").disabled=false;
+      document.getElementById("emotionRecBtn").innerHTML=
+        "<i class='fa-solid fa-face-smile-wink'></i> Recommend by Mood";
+      fetchEmotionRecs(em);
+    }catch(e){
+      Toast.error("Detection: "+e.message);
+      document.getElementById("emotionRecBtn").disabled=false;
+      document.getElementById("emotionRecBtn").innerHTML=
+        "<i class='fa-solid fa-face-smile-wink'></i> Recommend by Mood";
+    }
+  }
+
+  /* ══ SHARED HELPERS ═════════════════════════════════════════════ */
+  function wireMovieSearch(inputId, dropId, onPick){
+    const inputEl=document.getElementById(inputId);
+    const dropEl=document.getElementById(dropId);
+    const search=debounce(async q=>{
+      if(!q){ dropEl.style.display="none"; return; }
+      try{
+        const d=await API.get(`/api/movies/search?q=${encodeURIComponent(q)}`);
+        if(!d.results.length){ dropEl.style.display="none"; return; }
+        dropEl.innerHTML=d.results.slice(0,8).map(m=>`
+          <div class="ac-item" data-id="${m.movie_id}"
+               data-title="${esc(m.title)}"
+               data-poster="${esc(m.poster||'/static/img/no-poster.svg')}"
+               data-year="${m.release_year||""}">
+            <img class="ac-thumb" src="${esc(m.poster||'/static/img/no-poster.svg')}"
+                 onerror="this.src='/static/img/no-poster.svg'" alt="">
+            <div>
+              <div class="ac-title">${esc(m.title)}</div>
+              <div class="ac-year">${m.release_year||""}</div>
+            </div>
+          </div>`).join("");
+        dropEl.style.display="block";
+      }catch(_){}
+    },280);
+    inputEl.addEventListener("input",()=>search(inputEl.value.trim()));
+    dropEl.addEventListener("click",e=>{
+      const item=e.target.closest(".ac-item"); if(!item) return;
+      onPick({movie_id:item.dataset.id,title:item.dataset.title,
+              poster:item.dataset.poster,year:item.dataset.year});
+      dropEl.style.display="none"; inputEl.value=item.dataset.title;
+    });
+    document.addEventListener("click",e=>{
+      if(!inputEl.contains(e.target)&&!dropEl.contains(e.target)) dropEl.style.display="none";
+    });
+  }
+
+  function showSel(wrapId,posterId,titleId,yearId,movie){
+    document.getElementById(posterId).src=movie.poster||"/static/img/no-poster.svg";
+    document.getElementById(titleId).textContent=movie.title;
+    if(yearId) document.getElementById(yearId).textContent=movie.year||"";
+    document.getElementById(wrapId).classList.add("show");
+  }
+
+  function showResults(heading,movies,engineLabel){
+    document.getElementById("resultsHeading").textContent=heading;
+    document.getElementById("resultsEngine").textContent=engineLabel||"";
+    document.getElementById("resultsSection").style.display="block";
+    renderMovies(document.getElementById("resultsGrid"),movies,"No recommendations found.");
+    document.getElementById("resultsSection").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  function setBusy(btn,label){
+    btn.disabled=true;
+    btn.innerHTML=`<span class='spinner' style='width:16px;height:16px;border-width:2px'></span> ${label}`;
+  }
+  function setIdle(btn,html){ btn.disabled=false; btn.innerHTML=html; }
+})();
+</script>
+{% endblock %}

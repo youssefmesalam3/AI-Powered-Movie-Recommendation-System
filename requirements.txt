@@ -1,0 +1,32 @@
+# ── Web framework ────────────────────────────────────────────────────
+Flask==3.0.3
+Werkzeug==3.0.4
+
+# ── Data & ML ─────────────────────────────────────────────────────────
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.5.1
+scipy==1.13.1
+
+# ── NLP ───────────────────────────────────────────────────────────────
+nltk==3.9.1
+
+# ── HTTP (TMDB + Gemini) ──────────────────────────────────────────────
+requests==2.32.3
+certifi==2024.8.30
+urllib3==2.2.3
+
+# ── Image handling (emotion service) ──────────────────────────────────
+Pillow==10.4.0
+
+# ── Gemini SDK ────────────────────────────────────────────────────────
+google-genai==1.5.0
+
+# ── Password hashing ──────────────────────────────────────────────────
+bcrypt==4.2.0
+
+# ── Env file support ──────────────────────────────────────────────────
+python-dotenv==1.0.1
+
+# ── Optional: local emotion detection fallback (no API key needed) ────
+#opencv-python-headless==4.10.0.84

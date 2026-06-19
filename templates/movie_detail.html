@@ -1,0 +1,450 @@
+{% extends "base.html" %}
+{% block title %}Movie Detail — Smart Movie Recommendation System{% endblock %}
+
+{% block content %}
+
+<div id="loadingState" style="display:flex;justify-content:center;align-items:center;min-height:70vh">
+  <div class="spinner" style="width:52px;height:52px;border-width:4px"></div>
+</div>
+
+<div id="detailContent" style="display:none">
+  <div class="detail-hero" id="detailHero"></div>
+
+  <section class="section" id="castSection" style="padding-top:0;display:none">
+    <h2 class="heading" style="margin-bottom:1.25rem">Cast</h2>
+    <div class="cast-strip" id="castStrip"></div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="section__hd">
+      <h2 class="heading">You might also like</h2>
+      <div class="rec-tabs" id="similarTabs" style="margin-bottom:0">
+        <button class="rec-tab active" data-type="tags">Overall</button>
+        <button class="rec-tab" data-type="genres">Genre</button>
+        <button class="rec-tab" data-type="cast">Cast</button>
+        <button class="rec-tab" data-type="production">Studio</button>
+      </div>
+    </div>
+    <div class="movie-grid" id="similarGrid"></div>
+  </section>
+</div>
+
+<div id="errorState" style="display:none">
+  <div class="empty" style="min-height:70vh;display:flex;flex-direction:column;
+    justify-content:center;align-items:center">
+    <div class="empty__icon">⚠️</div>
+    <div class="empty__text" id="errorMsg"></div>
+    <a href="/browse" class="btn btn-outline" style="margin-top:1.5rem">← Back to Browse</a>
+  </div>
+</div>
+
+<style>
+.wl-btn-added { border-color:var(--gold)!important; color:var(--gold)!important; }
+.wl-btn-added i { font-weight:900; }
+
+.star-btn {
+  background:none; border:none; cursor:pointer;
+  padding:2px 4px; transition:transform .15s; line-height:1;
+}
+.star-btn:hover { transform:scale(1.25); }
+.star-btn i { font-size:1.7rem; }
+
+.rating-card {
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:var(--r-md); padding:1rem 1.1rem;
+  display:inline-flex; flex-direction:column; gap:.6rem; min-width:270px;
+}
+.rating-hint { font-size:.75rem; color:var(--text2); min-height:1.1rem; }
+
+#submitRatingBtn {
+  display:inline-flex; align-items:center; gap:.4rem;
+  padding:.42rem 1.1rem;
+  background:var(--gold); color:#080a0f;
+  border:none; border-radius:var(--r-sm);
+  font-size:.82rem; font-weight:700;
+  cursor:pointer;
+  /* HIDDEN until a star is clicked */
+  opacity:0; pointer-events:none;
+  transition:opacity .2s, filter .15s;
+}
+#submitRatingBtn.ready { opacity:1; pointer-events:all; }
+#submitRatingBtn:hover:not(:disabled) { filter:brightness(1.12); }
+#submitRatingBtn:disabled { opacity:.5; cursor:default; }
+
+#clearRatingBtn {
+  display:none; align-items:center; gap:.3rem;
+  padding:.42rem .85rem;
+  background:none; border:1px solid var(--border);
+  border-radius:var(--r-sm); font-size:.78rem; color:var(--text2);
+  cursor:pointer; transition:color .15s, border-color .15s;
+}
+#clearRatingBtn:hover { color:#e05555; border-color:#e05555; }
+
+.login-prompt {
+  font-size:.82rem; color:var(--text2);
+  display:flex; align-items:center; gap:.5rem;
+}
+.login-prompt a { color:var(--gold); }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const MOVIE_ID = {{ movie_id | tojson }};
+
+  const loading    = document.getElementById("loadingState");
+  const content    = document.getElementById("detailContent");
+  const errorState = document.getElementById("errorState");
+  let movieTitle   = "";
+
+  function statCard(label, value) {
+    return `<div class="detail-stat">
+      <div class="detail-stat__lbl">${esc(label)}</div>
+      <div class="detail-stat__val">${esc(value)}</div>
+    </div>`;
+  }
+
+  /* ── Login state ─────────────────────────────────────────────────── */
+  let isLoggedIn = false;
+  try { const me = await API.get("/api/auth/me"); isLoggedIn = me.logged_in; } catch (_) {}
+
+  /* ══ LOAD DETAIL ════════════════════════════════════════════════ */
+  async function loadDetail() {
+    try {
+      const m  = await API.get(`/api/movies/${MOVIE_ID}`);
+      movieTitle = m.title;
+      const year = (m.release_date || "").slice(0, 4);
+      const hero = document.getElementById("detailHero");
+
+      hero.innerHTML = `
+        <img class="detail-poster fade-up"
+             src="${esc(m.poster)}" alt="${esc(m.title)}"
+             onerror="this.src='/static/img/no-poster.svg'">
+        <div class="fade-up d1">
+          <div class="label" style="margin-bottom:.45rem">${esc(year)}</div>
+          <h1 class="detail-title">${esc(m.title)}</h1>
+          <div class="detail-meta">
+            <span class="detail-meta-item detail-rating">
+              <i class="fa-solid fa-star"></i> ${fmt.rating(m.vote_average)} / 10
+            </span>
+            <span class="detail-meta-item">
+              <i class="fa-regular fa-comment"></i> ${(m.vote_count||0).toLocaleString()} votes
+            </span>
+            <span class="detail-meta-item">
+              <i class="fa-regular fa-clock"></i> ${fmt.runtime(m.runtime)}
+            </span>
+            <span class="detail-meta-item">
+              <i class="fa-solid fa-clapperboard"></i> ${esc(m.director||"Unknown")}
+            </span>
+            ${m.release_date?`<span class="detail-meta-item">
+              <i class="fa-regular fa-calendar"></i> ${esc(m.release_date)}</span>`:""}
+          </div>
+          <div class="detail-genres">
+            ${(m.genres||[]).map(g=>`<span class="badge badge-gold">${esc(g)}</span>`).join("")}
+          </div>
+          <p class="detail-overview">${esc(m.overview||"No overview available.")}</p>
+          <div class="detail-stats">
+            ${statCard("Budget",   fmt.money(m.budget))}
+            ${statCard("Revenue",  fmt.money(m.revenue))}
+            ${statCard("Runtime",  fmt.runtime(m.runtime))}
+            ${statCard("Rating",   fmt.rating(m.vote_average)+" / 10")}
+            ${statCard("Votes",    (m.vote_count||0).toLocaleString())}
+            ${(m.languages||[]).length?statCard("Languages",m.languages.slice(0,3).join(", ")):""}
+          </div>
+          <div id="userActionsArea" style="margin-bottom:1.5rem"></div>
+          <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+            <a href="/discover" class="btn btn-primary">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Find similar films
+            </a>
+            <a href="/browse" class="btn btn-outline">
+              <i class="fa-solid fa-arrow-left"></i> Back to Browse
+            </a>
+          </div>
+        </div>`;
+
+      loading.style.display = "none";
+      content.style.display = "block";
+      renderUserActions();
+      loadCast();
+      loadSimilar("tags");
+
+    } catch (e) {
+      loading.style.display = "none";
+      document.getElementById("errorMsg").textContent = e.message;
+      errorState.style.display = "block";
+    }
+  }
+
+  /* ══ USER ACTIONS ═══════════════════════════════════════════════ */
+  function renderUserActions() {
+    const area = document.getElementById("userActionsArea");
+    if (!area) return;
+
+    if (!isLoggedIn) {
+      area.innerHTML = `
+        <div class="login-prompt">
+          <i class="fa-solid fa-circle-info" style="color:var(--gold)"></i>
+          <span><a href="/login">Sign in</a> to rate this film and save it to your watchlist.</span>
+        </div>`;
+      return;
+    }
+
+    area.innerHTML = `
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+
+        <!-- Watchlist -->
+        <button class="btn btn-outline" id="wlBtn" style="min-width:200px">
+          <i class="fa-regular fa-bookmark" id="wlIcon"></i>
+          <span id="wlText">Add to Watchlist</span>
+        </button>
+
+        <!-- Rating card -->
+        <div class="rating-card">
+          <span style="font-size:.78rem;font-weight:600;letter-spacing:.04em;
+                       text-transform:uppercase;color:var(--text2)">
+            <i class="fa-solid fa-star" style="color:var(--gold);font-size:.7rem"></i>
+            Your Rating
+          </span>
+
+          <div style="display:flex;gap:3px" id="starRow"></div>
+
+          <div class="rating-hint" id="ratingHint">Select a star then press Submit</div>
+
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <button id="submitRatingBtn">
+              <i class="fa-solid fa-check"></i> Submit Rating
+            </button>
+            <button id="clearRatingBtn">
+              <i class="fa-solid fa-trash-can" style="font-size:.7rem"></i> Clear
+            </button>
+          </div>
+        </div>
+
+      </div>`;
+
+    initWatchlistBtn();
+    initStarRating();
+  }
+
+  /* ══ WATCHLIST ══════════════════════════════════════════════════ */
+  async function initWatchlistBtn() {
+    const btn  = document.getElementById("wlBtn");
+    const icon = document.getElementById("wlIcon");
+    const text = document.getElementById("wlText");
+    if (!btn) return;
+
+    let inWL = false;
+    try { const d = await API.get(`/api/movies/${MOVIE_ID}/watchlist`); inWL = d.in_watchlist; sync(); } catch (_) {}
+
+    function sync() {
+      btn.classList.toggle("wl-btn-added", inWL);
+      icon.className  = inWL ? "fa-solid fa-bookmark" : "fa-regular fa-bookmark";
+      text.textContent= inWL ? "Saved to Watchlist" : "Add to Watchlist";
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        if (inWL) {
+          await API._fetch(`/api/movies/${MOVIE_ID}/watchlist`, { method:"DELETE" });
+          inWL = false; Toast.show("Removed from watchlist","info");
+        } else {
+          await API.post(`/api/movies/${MOVIE_ID}/watchlist`, {});
+          inWL = true; Toast.success("Added to watchlist!");
+        }
+        sync();
+      } catch (err) { Toast.error(err.message); }
+      finally { btn.disabled = false; }
+    });
+  }
+
+  /* ══ STAR RATING with explicit Submit button ════════════════════ */
+  async function initStarRating() {
+    const starRow   = document.getElementById("starRow");
+    const hint      = document.getElementById("ratingHint");
+    const submitBtn = document.getElementById("submitRatingBtn");
+    const clearBtn  = document.getElementById("clearRatingBtn");
+    if (!starRow || !submitBtn || !clearBtn) return;
+
+    let savedScore   = 0;   // what is in the DB right now
+    let pendingScore = 0;   // what the user has clicked but not yet submitted
+    let hoverScore   = 0;
+    let communityAvg = null;
+
+    /* Load existing rating */
+    try {
+      const d      = await API.get(`/api/movies/${MOVIE_ID}/rating`);
+      savedScore   = d.user_score  || 0;
+      pendingScore = savedScore;
+      communityAvg = d.avg_score   || null;
+    } catch (_) {}
+
+    /* Initial render */
+    renderStars(pendingScore);
+    refreshHint();
+    refreshButtons();
+
+    /* ── Helpers ───────────────────────────────────────────────── */
+    function refreshHint() {
+      const parts = [];
+      if (pendingScore) {
+        const isSaved = pendingScore === savedScore;
+        parts.push(isSaved
+          ? `Your rating: ${pendingScore} ★`
+          : `Selected: ${pendingScore} ★  (not saved yet)`);
+      }
+      if (communityAvg) parts.push(`Community avg: ${communityAvg}`);
+
+      hint.textContent  = parts.join("  ·  ") || "Select a star then press Submit";
+      hint.style.color  = (pendingScore && pendingScore === savedScore)
+        ? "var(--gold)"
+        : pendingScore ? "#d4a853"
+        : "var(--text2)";
+    }
+
+    function refreshButtons() {
+      /* Submit visible only when user picked a NEW score */
+      const isDirty = pendingScore > 0 && pendingScore !== savedScore;
+      submitBtn.classList.toggle("ready", isDirty);
+      /* Clear visible only when there IS a saved score */
+      clearBtn.style.display = savedScore ? "inline-flex" : "none";
+    }
+
+    function renderStars(fill) {
+      starRow.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const b = document.createElement("button");
+        b.className = "star-btn";
+        b.setAttribute("aria-label", `Rate ${i} out of 5`);
+        const solid = i <= fill;
+        b.innerHTML = `<i class="fa-${solid?"solid":"regular"} fa-star"
+          style="color:${solid?"var(--gold)":"var(--text3)"}"></i>`;
+
+        b.addEventListener("mouseenter", () => { hoverScore = i; renderStars(hoverScore); });
+        b.addEventListener("mouseleave", () => { hoverScore = 0;  renderStars(pendingScore); });
+        b.addEventListener("click", () => {
+          pendingScore = i;
+          renderStars(pendingScore);
+          refreshHint();
+          refreshButtons();
+        });
+        starRow.appendChild(b);
+      }
+    }
+
+    /* ── Submit ────────────────────────────────────────────────── */
+    submitBtn.addEventListener("click", async () => {
+      if (!pendingScore || pendingScore === savedScore) return;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+
+      try {
+        await API.post(`/api/movies/${MOVIE_ID}/rate`, { score: pendingScore });
+        savedScore = pendingScore;
+
+        try {
+          const d  = await API.get(`/api/movies/${MOVIE_ID}/rating`);
+          communityAvg = d.avg_score || null;
+        } catch (_) {}
+
+        refreshHint();
+        refreshButtons();
+        Toast.success(`Rating saved: ${savedScore} ★`);
+        /* Also log view */
+        fetch(`/api/movies/${MOVIE_ID}/view`, { method:"POST" }).catch(()=>{});
+
+      } catch (err) {
+        Toast.error(err.message || "Could not save rating — are you logged in?");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> Submit Rating';
+      }
+    });
+
+    /* ── Clear ─────────────────────────────────────────────────── */
+    clearBtn.addEventListener("click", async () => {
+      clearBtn.disabled = true;
+      try {
+        await API._fetch(`/api/movies/${MOVIE_ID}/rate`, { method:"DELETE" });
+        savedScore = 0; pendingScore = 0;
+        renderStars(0);
+        refreshHint();
+        refreshButtons();
+        Toast.show("Rating removed", "info");
+      } catch (err) {
+        Toast.error(err.message);
+      } finally {
+        clearBtn.disabled = false;
+      }
+    });
+  }
+
+  /* ══ CAST ═══════════════════════════════════════════════════════ */
+  async function loadCast() {
+    try {
+      const d = await API.get(`/api/movies/${MOVIE_ID}/cast?photos=true&limit=10`);
+      if (!d.cast || !d.cast.length) return;
+
+      const strip   = document.getElementById("castStrip");
+      const section = document.getElementById("castSection");
+
+      if (d.director) {
+        const dc = document.createElement("div");
+        dc.className = "cast-card";
+        dc.innerHTML = `
+          <img class="cast-card__photo"
+               src="${esc(d.director_photo||'/static/img/no-poster.svg')}"
+               onerror="this.src='/static/img/no-poster.svg'" loading="lazy" alt="">
+          <div class="cast-card__bio">
+            <strong style="color:var(--gold);font-size:.72rem">DIRECTOR</strong><br>
+            ${esc(d.director)}
+          </div>`;
+        strip.appendChild(dc);
+      }
+
+      d.cast.forEach(person => {
+        const card = document.createElement("div");
+        card.className = "cast-card";
+        const bio = person.biography || "";
+        card.innerHTML = `
+          <img class="cast-card__photo"
+               src="${esc(person.photo||'/static/img/no-poster.svg')}"
+               onerror="this.src='/static/img/no-poster.svg'" loading="lazy" alt="">
+          <div class="cast-card__bio">
+            ${person.name?`<strong style="font-size:.72rem">${esc(person.name)}</strong><br>`:""}
+            ${bio ? esc(bio.slice(0,120))+(bio.length>120?"…":"") : "No biography available."}
+          </div>`;
+        strip.appendChild(card);
+      });
+
+      section.style.display = "block";
+    } catch (_) {}
+  }
+
+  /* ══ SIMILAR ════════════════════════════════════════════════════ */
+  async function loadSimilar(recType) {
+    const grid = document.getElementById("similarGrid");
+    renderSkeletons(grid, 10);
+    try {
+      const d = await API.post("/api/recommendations", {
+        movie_title: movieTitle, type: recType, top_n: 10
+      });
+      renderMovies(grid, d.recommendations, "No similar films found.");
+    } catch (e) {
+      grid.innerHTML = `<p class="muted">${esc(e.message)}</p>`;
+    }
+  }
+
+  document.getElementById("similarTabs").addEventListener("click", e => {
+    const tab = e.target.closest(".rec-tab");
+    if (!tab) return;
+    document.querySelectorAll("#similarTabs .rec-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    loadSimilar(tab.dataset.type);
+  });
+
+  loadDetail();
+})();
+</script>
+{% endblock %}

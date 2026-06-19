@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Browse Films — Smart Movie Recommendation System{% endblock %}
+
+{% block content %}
+
+<!-- ══ FILTER BAR ════════════════════════════════════════════════════ -->
+<div class="filter-bar">
+  <div class="search-wrap" style="position:relative">
+    <i class="fa-solid fa-magnifying-glass s-icon"></i>
+    <input class="search-input" id="searchInput" type="text"
+           placeholder="Search 5,000+ films…" autocomplete="off"/>
+    <div class="ac-drop" id="acDrop" style="display:none"></div>
+  </div>
+  <select class="search-input" id="genreFilter"
+          style="padding-left:.9rem;max-width:180px;cursor:pointer">
+    <option value="">All Genres</option>
+  </select>
+
+  <div class="search-wrap" style="position:relative;flex:1;min-width:180px">
+    <i class="fa-solid fa-key s-icon"></i>
+    <input class="search-input" id="keywordInput" type="text"
+           placeholder="Filter by keyword…" autocomplete="off"/>
+  </div>
+  
+  <span class="filter-count" id="filterCount"></span>
+</div>
+
+<!-- ══ GRID ══════════════════════════════════════════════════════════ -->
+<section class="section" style="padding-top:2rem">
+  <div class="movie-grid" id="movieGrid"></div>
+  <div class="pagination" id="pagination"></div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const PER_PAGE = 24;
+  let curPage    = 1;
+  let totalPages = 1;
+  let searchMode = false;
+
+  const grid       = document.getElementById("movieGrid");
+  const paginWrap  = document.getElementById("pagination");
+  const searchEl   = document.getElementById("searchInput");
+  const keywordEl  = document.getElementById("keywordInput");
+  const genreFilter = document.getElementById("genreFilter");
+  const acDrop     = document.getElementById("acDrop");
+  const countEl    = document.getElementById("filterCount");
+
+  function resetTitleSearch(){
+    searchMode = false;
+    searchEl.value = "";
+    acDrop.style.display = "none";
+  }
+
+  function loadCurrentFilters(page=1){
+    const genre = genreFilter.value.trim();
+    const keyword = keywordEl.value.trim();
+
+    if(genre || keyword){
+      resetTitleSearch();
+      loadFilter(genre, keyword, page);
+      return;
+    }
+
+    searchMode = false;
+    loadPage(page);
+  }
+
+  /* ── Load a browse page ──────────────────────────────────────────── */
+  async function loadPage(page){
+    curPage = page;
+    renderSkeletons(grid, PER_PAGE);
+    paginWrap.innerHTML = "";
+
+    try{
+      const d = await API.get(`/api/movies?page=${page}&per_page=${PER_PAGE}`);
+      totalPages = d.total_pages;
+      countEl.textContent = `${d.total.toLocaleString()} films`;
+
+      // Fetch ALL posters in parallel BEFORE rendering cards
+      // so every card gets its correct poster from the start
+      const posterResults = await Promise.allSettled(
+        d.movies.map(m => API.get(`/api/movies/${m.movie_id}/poster`))
+      );
+
+      // Attach poster URLs to movies before rendering
+      posterResults.forEach((result, i) => {
+        if(result.status === "fulfilled" && result.value.poster){
+          d.movies[i].poster = result.value.poster;
+        }
+      });
+
+      // Now render with posters already attached — no index mismatch possible
+      renderMovies(grid, d.movies);
+      renderPagination(paginWrap, page, totalPages, loadPage);
+    }catch(e){
+      grid.innerHTML = `<p class="muted">${esc(e.message)}</p>`;
+    }
+  }
+
+  /* ── Search autocomplete ─────────────────────────────────────────── */
+  const doSearch = debounce(async(q)=>{
+    if(!q){ acDrop.style.display="none"; if(searchMode){ searchMode=false; loadPage(1); } return; }
+    searchMode=true;
+
+    try{
+      const d = await API.get(`/api/movies/search?q=${encodeURIComponent(q)}`);
+      countEl.textContent = `${d.results.length} results`;
+
+      if(!d.results.length){ acDrop.style.display="none"; renderMovies(grid,[],"No films found."); return; }
+
+      // Autocomplete dropdown
+      acDrop.innerHTML = d.results.slice(0,10).map(m=>`
+        <div class="ac-item" data-id="${m.movie_id}">
+          <img class="ac-thumb" src="${esc(m.poster||'/static/img/no-poster.svg')}"
+               onerror="this.src='/static/img/no-poster.svg'" alt="">
+          <div>
+            <div class="ac-title">${esc(m.title)}</div>
+            <div class="ac-year">${m.release_year||""}</div>
+          </div>
+        </div>`).join("");
+      acDrop.style.display = "block";
+
+      // Also render results in main grid
+      renderMovies(grid, d.results);
+      paginWrap.innerHTML = "";
+    }catch(_){}
+  }, 280);
+
+  searchEl.addEventListener("input", ()=>doSearch(searchEl.value.trim()));
+
+  acDrop.addEventListener("click", e=>{
+    const item = e.target.closest(".ac-item");
+    if(item) window.location.href = `/movie/${item.dataset.id}`;
+  });
+
+  document.addEventListener("click", e=>{
+    if(!searchEl.contains(e.target)&&!acDrop.contains(e.target))
+      acDrop.style.display="none";
+  });
+
+  /* ── Genre filter ───────────────────────────────────────────────────── */
+  // Populate genres
+  (async()=>{
+    try{
+      const d = await API.get("/api/genres");
+      d.genres.forEach(g=>{
+        const opt=document.createElement("option");
+        opt.value=g; opt.textContent=g;
+        genreFilter.appendChild(opt);
+      });
+    }catch(_){}
+  })();
+
+  genreFilter.addEventListener("change",()=>loadCurrentFilters(1));
+
+  keywordEl.addEventListener("input", debounce(()=>loadCurrentFilters(1), 280));
+
+  async function loadGenre(genre, page){
+    curPage    = page;
+    searchMode = true;
+    renderSkeletons(grid, PER_PAGE);
+    paginWrap.innerHTML = "";
+    try{
+      const d = await API.get(`/api/movies/by-genre?genre=${encodeURIComponent(genre)}&page=${page}&per_page=${PER_PAGE}`);
+      totalPages = d.total_pages;
+      countEl.textContent = `${d.total.toLocaleString()} ${genre} films`;
+
+      // Fetch all posters in parallel before rendering
+      const posterResults = await Promise.allSettled(
+        d.movies.map(m => API.get(`/api/movies/${m.movie_id}/poster`))
+      );
+      posterResults.forEach((result, i) => {
+        if(result.status === "fulfilled" && result.value.poster){
+          d.movies[i].poster = result.value.poster;
+        }
+      });
+
+      renderMovies(grid, d.movies);
+      renderPagination(paginWrap, page, totalPages, p=>loadGenre(genre,p));
+    }catch(e){ grid.innerHTML=`<p class="muted">${esc(e.message)}</p>`; }
+  }
+
+  async function loadFilter(genre, keyword, page){
+    curPage    = page;
+    searchMode = true;
+    renderSkeletons(grid, PER_PAGE);
+    paginWrap.innerHTML = "";
+
+    try{
+      const params = new URLSearchParams({
+        page: String(page),
+        per_page: String(PER_PAGE)
+      });
+      if(genre) params.set("genre", genre);
+      if(keyword) params.set("keyword", keyword);
+
+      const d = await API.get(`/api/movies/filter?${params.toString()}`);
+      totalPages = d.total_pages;
+
+      const label = genre && keyword
+        ? `${genre} films matching "${keyword}"`
+        : genre
+          ? `${genre} films`
+          : `films matching "${keyword}"`;
+      countEl.textContent = `${d.total.toLocaleString()} ${label}`;
+
+      const posterResults = await Promise.allSettled(
+        d.movies.map(m => API.get(`/api/movies/${m.movie_id}/poster`))
+      );
+      posterResults.forEach((result, i) => {
+        if(result.status === "fulfilled" && result.value.poster){
+          d.movies[i].poster = result.value.poster;
+        }
+      });
+
+      renderMovies(grid, d.movies, "No films matched those filters.");
+      renderPagination(paginWrap, page, totalPages, p=>loadFilter(genre, keyword, p));
+    }catch(e){
+      grid.innerHTML=`<p class="muted">${esc(e.message)}</p>`;
+    }
+  }
+
+  /* ── Init ────────────────────────────────────────────────────────── */
+  loadPage(1);
+})();
+</script>
+{% endblock %}

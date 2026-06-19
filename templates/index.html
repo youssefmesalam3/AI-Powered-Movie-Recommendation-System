@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Smart Movie Recommendation System — Discover Your Next Film{% endblock %}
+
+{% block content %}
+
+<!-- ══ HERO ═══════════════════════════════════════════════════════════ -->
+<section class="hero">
+  <div class="hero__bg"></div>
+  <div class="hero__content">
+    <div class="hero__eyebrow">
+      <span class="hero__eyebrow-line"></span>
+      <span class="label">AI-Powered Discovery</span>
+    </div>
+    <h1 class="hero__title display fade-up">
+      Your next great<br><em>film is one click</em><br>away.
+    </h1>
+    <p class="hero__sub fade-up d1">
+      Content-based recommendations across 5,000+ TMDB films — by genre,
+      cast, production studio, keywords, or even your current <em>mood</em>.
+    </p>
+    <div class="hero__actions fade-up d2">
+      <a href="/discover" class="btn btn-primary btn-lg">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Get Recommendations
+      </a>
+      <a href="/browse" class="btn btn-outline btn-lg">
+        <i class="fa-solid fa-film"></i> Browse Library
+      </a>
+    </div>
+  </div>
+  <div class="hero__strip" id="heroStrip"></div>
+</section>
+
+<!-- ══ STATS ══════════════════════════════════════════════════════════ -->
+<div class="stat-bar">
+  <div class="stat-bar__item">
+    <span class="stat-bar__val" id="statMovies">—</span>
+    <span class="stat-bar__lbl">Films in library</span>
+  </div>
+  <div class="stat-bar__item">
+    <span class="stat-bar__val">5</span>
+    <span class="stat-bar__lbl">Recommendation engines</span>
+  </div>
+  <div class="stat-bar__item">
+    <span class="stat-bar__val">7</span>
+    <span class="stat-bar__lbl">Emotion moods supported</span>
+  </div>
+  <div class="stat-bar__item">
+    <span class="stat-bar__val">Gemini</span>
+    <span class="stat-bar__lbl">AI vision emotion detection</span>
+  </div>
+</div>
+
+<!-- ══ HOW IT WORKS ══════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section__hd">
+    <h2 class="heading">How it works</h2>
+  </div>
+  <div class="how-grid">
+    <div class="how-card fade-up">
+      <div class="how-card__icon"><i class="fa-solid fa-database"></i></div>
+      <div class="how-card__title">TMDB Dataset</div>
+      <div class="how-card__desc">5,000+ films with genres, keywords, cast, crew, budgets, ratings and plot overviews from The Movie Database.</div>
+    </div>
+    <div class="how-card fade-up d1">
+      <div class="how-card__icon"><i class="fa-solid fa-brain"></i></div>
+      <div class="how-card__title">Cosine Similarity</div>
+      <div class="how-card__desc">CountVectorizer + cosine similarity across 5 feature spaces: overall tags, genres, cast, production company, and keywords.</div>
+    </div>
+    <div class="how-card fade-up d2">
+      <div class="how-card__icon"><i class="fa-solid fa-face-smile"></i></div>
+      <div class="how-card__title">Emotion Detection</div>
+      <div class="how-card__desc">Google Gemini 2.5 Flash reads your selfie or uploaded photo and maps your facial expression to a curated film mood.</div>
+    </div>
+    <div class="how-card fade-up d3">
+      <div class="how-card__icon"><i class="fa-solid fa-list-check"></i></div>
+      <div class="how-card__title">Rich Results</div>
+      <div class="how-card__desc">Each recommendation includes live TMDB poster, rating, cast bios, director, budget and revenue — no stale data.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FEATURED ════════════════════════════════════════════════════════ -->
+<section class="section" style="padding-top:0">
+  <div class="section__hd">
+    <h2 class="heading">Featured Films</h2>
+    <a class="btn btn-ghost btn-sm" href="/browse">
+      Browse all <i class="fa-solid fa-arrow-right"></i>
+    </a>
+  </div>
+  <div class="movie-grid" id="featuredGrid"></div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async()=>{
+  // Stat count
+  try{
+    const s=await API.get("/api/status");
+    if(s.movie_count) document.getElementById("statMovies").textContent=s.movie_count.toLocaleString()+"+";
+  }catch(_){}
+
+  // Featured: skeleton → fetch page 1 → random 10
+  const grid=document.getElementById("featuredGrid");
+  renderSkeletons(grid,10);
+  try{
+    const d=await API.get("/api/movies?page=1&per_page=100");
+    const sample=d.movies.sort(()=>Math.random()-.5).slice(0,10);
+    // Fetch posters async
+    await Promise.all(sample.map(async m=>{
+      try{ const r=await API.get(`/api/movies/${m.movie_id}/poster`); m.poster=r.poster; }catch(_){}
+    }));
+    renderMovies(grid, sample);
+  }catch(e){ grid.innerHTML=`<p class="muted">${esc(e.message)}</p>`; }
+
+  // Hero poster strip
+  try{
+    const d=await API.get("/api/movies?page=3&per_page=60");
+    const strip=document.getElementById("heroStrip");
+    const pool=d.movies.slice(0,28);
+    // fetch posters for strip
+    await Promise.all(pool.map(async m=>{
+      try{ const r=await API.get(`/api/movies/${m.movie_id}/poster`); m.poster=r.poster; }catch(_){}
+    }));
+    const hasPoster=pool.filter(m=>m.poster&&!m.poster.includes("placeholder"));
+    for(let col=0;col<2;col++){
+      const colEl=document.createElement("div");
+      colEl.className="hero__col";
+      const slice=hasPoster.slice(col*7,col*7+7);
+      [...slice,...slice].forEach(m=>{
+        const img=document.createElement("img");
+        img.className="hero__poster";img.src=m.poster;img.alt=m.title;img.loading="lazy";
+        colEl.appendChild(img);
+      });
+      strip.appendChild(colEl);
+    }
+  }catch(_){}
+})();
+</script>
+{% endblock %}
